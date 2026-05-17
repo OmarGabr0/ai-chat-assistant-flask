@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>AI Chat Clone</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            height: 100vh;
+            background: #f7f7f8;
+        }
+
+        /* ================= SIDEBAR ================= */
+        #sidebar {
+            width: 280px;
+            background: #202123;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+        }
+
+        #new-chat-btn {
+            background: #343541;
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        #new-chat-btn:hover {
+            background: #40414f;
+        }
+
+        .chat-item {
+            padding: 10px;
+            margin: 5px 0;
+            background: #2a2b32;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .chat-item:hover {
+            background: #3a3b45;
+        }
+
+        .active {
+            background: #4a4b57;
+        }
+
+        /* ================= MAIN CHAT ================= */
+        #main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .msg {
+            margin: 10px 0;
+            padding: 12px;
+            border-radius: 10px;
+            max-width: 70%;
+            line-height: 1.4;
+        }
+
+        .user {
+            background: #d2e3fc;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .assistant {
+            background: #e5e5e5;
+            margin-right: auto;
+        }
+
+        /* ================= INPUT ================= */
+        #input-area {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            background: white;
+        }
+
+        #input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            outline: none;
+        }
+
+        #send-btn {
+            margin-left: 10px;
+            padding: 12px 18px;
+            border: none;
+            background: #10a37f;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        #send-btn:hover {
+            background: #0e8c6d;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ================= SIDEBAR ================= -->
+    <div id="sidebar">
+        <button id="new-chat-btn" onclick="newChat()">+ New Chat</button>
+        <div id="chat-list"></div>
+    </div>
+
+    <!-- ================= MAIN ================= -->
+    <div id="main">
+
+        <div id="messages"></div>
+
+        <div id="input-area">
+            <input id="input" placeholder="Message..." />
+            <button id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+
+    </div>
+
+    <script>
+
+        let currentChatId = null;
+
+        // ================= LOAD CHATS =================
+        async function loadChats() {
+            let res = await fetch("/chats");
+            let chats = await res.json();
+
+            let list = document.getElementById("chat-list");
+            list.innerHTML = "";
+
+            chats.forEach(chat => {
+                let div = document.createElement("div");
+                div.className = "chat-item";
+                div.innerText = "Chat " + chat[0];
+
+                if (chat[0] === currentChatId) {
+                    div.classList.add("active");
+                }
+
+                div.onclick = () => loadChat(chat[0]);
+                list.appendChild(div);
+            });
+        }
+
+        // ================= NEW CHAT =================
+        async function newChat() {
+            let res = await fetch("/new_chat", {
+                method: "POST"
+            });
+
+            let data = await res.json();
+            currentChatId = data.chat_id;
+
+            document.getElementById("messages").innerHTML = "";
+
+            loadChats();
+        }
+
+        // ================= LOAD CHAT =================
+        async function loadChat(id) {
+            currentChatId = id;
+
+            let res = await fetch("/chat/" + id);
+            let messages = await res.json();
+
+            let box = document.getElementById("messages");
+            box.innerHTML = "";
+
+            messages.forEach(m => {
+                addMessage(m[1], m[0]);
+            });
+
+            loadChats();
+        }
+
+        // ================= ADD MESSAGE UI =================
+        function addMessage(text, role) {
+            let box = document.getElementById("messages");
+
+            let div = document.createElement("div");
+            div.classList.add("msg");
+
+            if (role === "user") {
+                div.classList.add("user");
+            } else {
+                div.classList.add("assistant");
+            }
+
+            div.innerText = text;
+
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // ================= SEND MESSAGE =================
+        async function sendMessage() {
+
+            let input = document.getElementById("input");
+            let message = input.value;
+
+            if (!message || !currentChatId) return;
+
+            addMessage(message, "user");
+
+            input.value = "";
+
+            let res = await fetch("/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: message,
+                    chat_id: currentChatId
+                })
+            });
+
+            let data = await res.json();
+
+            addMessage(data.reply, "assistant");
+        }
+
+        // ================= INIT =================
+        loadChats();
+
+    </script>
+
+</body>
+</html>
